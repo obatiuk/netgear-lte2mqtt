@@ -12,3 +12,4 @@ requirements.txt
 # Environment & IDE
 .env
 netgear-lte2mqtt.iml
+.geminiignore

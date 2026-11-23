@@ -6,6 +6,10 @@
 [![Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
+> [!NOTE]
+> **Disclaimer:** This project was originally built by hand and now includes AI-generated updates, fixes, and
+> improvements. Every change is supervised and tested by a human.
+
 Small service that polls a Netgear `LTE` modem and publishes its status to `MQTT`.
 
 ## Why It Exists

@@ -2,6 +2,7 @@
 
 ## dev
 
+- Add supervised `AI` contribution disclaimer to project documentation and ignore local agent ignore rules
 - Run non-mutating verification checks in `CI` with job-scoped registry permissions and pull request concurrency, pin
   the `Mosquitto` container image version, and log unlimited `MQTT` connection retries in plain `ASCII`
 - Omit the zero-duration container healthcheck start period so container image builds succeed
