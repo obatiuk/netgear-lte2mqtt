@@ -2,6 +2,9 @@
 
 ## dev
 
+- Expand project documentation in plain language with a table of contents, prerequisites, `LM1200` model support, and
+  end-to-end use cases with screenshots for cellular backup guards, Home Assistant MQTT device and dashboard setup, and
+  automated Node-RED modem recovery
 - Add supervised `AI` contribution disclaimer to project documentation and ignore local agent ignore rules
 - Run non-mutating verification checks in `CI` with job-scoped registry permissions and pull request concurrency, pin
   the `Mosquitto` container image version, and log unlimited `MQTT` connection retries in plain `ASCII`
