@@ -1,6 +1,6 @@
 # Changelog
 
-## dev
+## v0.0.4
 
 - Expand project documentation in plain language with a table of contents, prerequisites, `LM1200` model support, and
   end-to-end use cases with screenshots for cellular backup guards, Home Assistant MQTT device and dashboard setup, and
