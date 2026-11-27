@@ -1,5 +1,10 @@
 # Changelog
 
+## dev
+
+- Add plain-language `Prometheus` and `Grafana` monitoring use case to project documentation with `Telegraf` metric
+  ingestion and scrape configuration examples
+
 ## v0.0.4
 
 - Expand project documentation in plain language with a table of contents, prerequisites, `LM1200` model support, and

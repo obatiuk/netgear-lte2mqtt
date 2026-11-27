@@ -31,6 +31,11 @@ Read straight through from top to bottom for a first-time setup, or jump to any 
     - [1. Add the Modem Device to `configuration.yaml`](#1-add-the-modem-device-to-configurationyaml)
     - [2. Build a Modem & Internet Status Dashboard](#2-build-a-modem--internet-status-dashboard)
     - [3. Automated Wired Modem Restart in Node-RED](#3-automated-wired-modem-restart-in-node-red)
+  - [Use Case 3: Internet Status Metrics in Prometheus &
+    Grafana](#use-case-3-internet-status-metrics-in-prometheus--grafana)
+    - [1. Expose MQTT Metrics with Telegraf](#1-expose-mqtt-metrics-with-telegraf)
+    - [2. Add Telegraf to Prometheus](#2-add-telegraf-to-prometheus)
+    - [3. Build Panels in Grafana](#3-build-panels-in-grafana)
 - [Advanced Configuration](#advanced-configuration)
 - [Acknowledgments](#acknowledgments)
 - [License](#license)
@@ -117,8 +122,9 @@ docker run -d \
   ghcr.io/obatiuk/netgear-lte2mqtt:latest
 ```
 
-Once `netgear-lte2mqtt/state` is live on your broker, you can use it in backup scripts, Home Assistant, or
-[Node-RED](https://nodered.org/) right away.
+Once `netgear-lte2mqtt/state` is live on your broker, you can use it in backup scripts, Home Assistant,
+[Node-RED](https://nodered.org/), or [Prometheus](https://prometheus.io/) and [Grafana](https://grafana.com/) right
+away.
 
 ## Use Cases
 
@@ -467,6 +473,142 @@ smart plug entity, click **Done**, and click **Deploy**:
   }
 ]
 ```
+
+If you prefer tracking your network in a dedicated observability stack - or do not run Home Assistant at all - you can
+feed the exact same MQTT topic into Prometheus and Grafana.
+
+### Use Case 3: Internet Status Metrics in Prometheus & Grafana
+
+Bringing your modem's status into [Prometheus](https://prometheus.io/) and [Grafana](https://grafana.com/) lets you
+chart ISP outages, cellular signal trends, and monthly data usage over months or years right alongside the rest of your
+server and network metrics.
+
+Because Prometheus collects numbers by pulling them from a web page (`/metrics`) rather than listening to MQTT
+directly, you run a lightweight bridge in between. Tools like
+[mqtt2prometheus](https://github.com/hikhvar/mqtt2prometheus) or
+[Telegraf](https://www.influxdata.com/time-series-platform/telegraf/) both handle this job - the example below uses
+Telegraf because it turns `true` and `false` connection flags into `1` and `0` numbers out of the box and automatically
+clears stale metrics when the modem goes offline.
+
+**Prerequisites:**
+
+- An existing [Prometheus](https://prometheus.io/) and [Grafana](https://grafana.com/) setup (with Prometheus already
+  added as a data source in Grafana).
+- [Telegraf](https://www.influxdata.com/time-series-platform/telegraf/) installed on your machine or run in Docker on a
+  host that can reach both your MQTT broker and Prometheus.
+
+#### 1. Expose MQTT Metrics with Telegraf
+
+Save the configuration below as `telegraf.conf` and replace `<mqtt_host>` with your MQTT broker's IP address or
+hostname (uncomment `username` and `password` if your broker requires login). If you already run Telegraf on your
+system, drop this file into `/etc/telegraf/telegraf.d/netgear-lte.conf` and restart the Telegraf service instead:
+
+```toml
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://<mqtt_host>:1883"]
+  topics = ["netgear-lte2mqtt/state"]
+  # username = "<mqtt_username>"
+  # password = "<mqtt_password>"
+  data_format = "json_v2"
+
+  [[inputs.mqtt_consumer.json_v2]]
+    measurement_name = "netgear_lte"
+
+    [[inputs.mqtt_consumer.json_v2.tag]]
+      path = "model"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.tag]]
+      path = "serial_number"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "wire_connected"
+      type = "int"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "mobile_connected"
+      type = "int"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "roaming"
+      type = "int"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "radio_quality"
+      type = "int"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "rx_level"
+      type = "int"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "tx_level"
+      type = "int"
+      optional = true
+
+    [[inputs.mqtt_consumer.json_v2.field]]
+      path = "usage"
+      rename = "usage_bytes"
+      type = "int"
+      optional = true
+
+[[outputs.prometheus_client]]
+  listen = ":9273"
+  metric_version = 2
+  expiration_interval = "2m"
+  collectors_exclude = ["gocollector", "process"]
+```
+
+If you are running Telegraf in Docker, start the container from the same folder as `telegraf.conf`:
+
+```bash
+docker run -d \
+  --name netgear-lte-telegraf \
+  --restart unless-stopped \
+  -p 9273:9273 \
+  -v ./telegraf.conf:/etc/telegraf/telegraf.conf:ro \
+  telegraf:latest
+```
+
+After a few seconds, open `http://<telegraf_host>:9273/metrics` in your browser to confirm you see `netgear_lte_*`
+lines before moving on to Prometheus.
+
+#### 2. Add Telegraf to Prometheus
+
+Add a scrape job for Telegraf's port `9273` under `scrape_configs` in your `prometheus.yml` and reload Prometheus:
+
+```yaml
+scrape_configs:
+  - job_name: "netgear-lte"
+    static_configs:
+      - targets: ["<telegraf_host>:9273"]
+```
+
+#### 3. Build Panels in Grafana
+
+In Grafana, create a new dashboard using your Prometheus data source. Every metric below automatically carries `model`
+and `serial_number` labels from your modem:
+
+| Metric                         | Values               | Suggested Grafana Visualization                             |
+| ------------------------------ | -------------------- | ----------------------------------------------------------- |
+| `netgear_lte_wire_connected`   | `1` = up, `0` = down | **State timeline** or **Stat** tile for wired internet      |
+| `netgear_lte_mobile_connected` | `1` = up, `0` = down | **State timeline** showing when cellular backup is active   |
+| `netgear_lte_roaming`          | `1` = yes, `0` = no  | **Stat** tile or alert when roaming onto partner towers     |
+| `netgear_lte_radio_quality`    | `0` to `100` (%)     | **Gauge** or **Time series** for cellular signal quality    |
+| `netgear_lte_rx_level`         | dBm (e.g. `-92`)     | **Time series** for cellular signal strength over time      |
+| `netgear_lte_tx_level`         | dBm (e.g. `-50`)     | **Time series** for cellular transmit power                 |
+| `netgear_lte_usage_bytes`      | Bytes                | **Stat** or **Time series** (unit: **Data -> bytes (IEC)**) |
+
+If the modem becomes unreachable or `netgear-lte2mqtt` stops, the empty `{}` message leaves those optional fields blank
+and Telegraf's 2-minute expiration timer drops the metrics automatically - so Grafana shows a clean gap instead of
+repeating outdated numbers. If you change `MQTT_PUBLISH_INTERVAL` below, adjust `expiration_interval` to at least twice
+your polling interval so metrics do not expire between updates.
 
 ## Advanced Configuration
 
