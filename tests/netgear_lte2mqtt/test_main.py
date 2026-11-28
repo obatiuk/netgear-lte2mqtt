@@ -1,5 +1,7 @@
 import logging
+import os
 import re
+import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -12,6 +14,30 @@ DOCKERFILE_PATH = PROJECT_ROOT / "deploy" / "Dockerfile"
 MAKEFILE_PATH = PROJECT_ROOT / "Makefile"
 WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "release.yml"
 SRC_DIR = PROJECT_ROOT / "src" / "netgear_lte2mqtt"
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
+MAKEFILE_PROFILE_RE = re.compile(r"^#\s*makefile-profile:", re.MULTILINE)
+FORBIDDEN_APP_LIST_RE = re.compile(
+    r"^(?:SETUP|INSTALL|FILES|PATCH|BACKUP|UPDATE|ENV|CHECK_DEV)\s*[:+?]?=",
+    re.MULTILINE,
+)
+EXPECTED_MAKEFILE_BANNERS = (
+    "Configuration",
+    "Setup & Toolchain",
+    "Packages & Services",
+    "Lifecycle",
+    "Updates",
+    "Cleaning",
+    "Verification",
+    "Aliases",
+    "Main Targets",
+)
+EXPECTED_HELP_TARGETS = (
+    ("Build", ("build", "docker-build", "publish")),
+    ("Lifecycle", ("run", "docker-start", "docker-stop")),
+    ("Maintenance", ("update", "clean")),
+    ("Verification", ("format", "lint", "audit", "fix-audit", "test")),
+    ("Bootstrap & General", ("setup", "env", "all", "check", "print", "print-vars", "help")),
+)
 DURATION_TOKEN_RE = re.compile(r"(\d+(?:\.\d+)?)(ns|us|\u00b5s|ms|s|m|h)")
 DURATION_UNIT_SECONDS = {
     "ns": 1e-9,
@@ -22,6 +48,17 @@ DURATION_UNIT_SECONDS = {
     "m": 60.0,
     "h": 3600.0,
 }
+
+
+def _clean_make_env() -> dict[str, str]:
+    """Returns a copy of os.environ with GNU Make recursion flags cleared."""
+    return {
+        **os.environ,
+        "MAKEFLAGS": "",
+        "MFLAGS": "",
+        "GNUMAKEFLAGS": "",
+        "MAKELEVEL": "",
+    }
 
 
 def _parse_go_duration_seconds(raw: str) -> float:
@@ -129,24 +166,24 @@ class TestMain:
                     pytest.fail(f"Unknown HEALTHCHECK option: --{flag}")
 
     def test_ci_and_makefile_use_non_mutating_check_gate(self) -> None:
-        # Verify Makefile check target is non-mutating and GitHub Actions CI invokes make check
-        makefile_lines = MAKEFILE_PATH.read_text(encoding="utf-8").splitlines()
-        check_recipe: list[str] = []
-        in_check = False
-        for line in makefile_lines:
-            if line.startswith("check:"):
-                in_check = True
-                continue
-            if in_check:
-                if line.startswith("\t"):
-                    check_recipe.append(line.strip())
-                elif line.strip():
-                    break
+        # Verify Makefile check target is non-mutating umbrella gate and GitHub Actions CI invokes make check
+        makefile_text = MAKEFILE_PATH.read_text(encoding="utf-8")
+        assert "\ncheck: $(CHECK) ## " in makefile_text
 
-        joined_check = "\n".join(check_recipe)
+        dry_run = subprocess.run(
+            ["make", "--no-print-directory", "-nB", "check"],
+            cwd=PROJECT_ROOT,
+            env=_clean_make_env(),
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
+        )
+        joined_check = dry_run.stdout
         assert "ruff format --check" in joined_check
         assert "ruff check" in joined_check
         assert "--fix" not in joined_check
+        assert "--cov" not in joined_check
         assert "pyright" in joined_check
         assert "audit" in joined_check
         assert "pytest" in joined_check
@@ -159,6 +196,59 @@ class TestMain:
         assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in top_header
         assert "packages: write" not in top_header
         assert "packages: write" in jobs_section
+
+    def test_makefile_section_order_and_help_grouping(self) -> None:
+        # Verify Makefile section order, <=120-col .PHONY declarations, and grouped POSIX awk help output
+        makefile_text = MAKEFILE_PATH.read_text(encoding="utf-8")
+        lines = makefile_text.splitlines()
+        border = "#" * 120
+
+        assert MAKEFILE_PROFILE_RE.search(makefile_text) is None
+        assert FORBIDDEN_APP_LIST_RE.search(makefile_text) is None
+        assert "printvars" not in makefile_text
+        assert "\ninstall:" not in makefile_text
+
+        banners: list[str] = []
+        idx = 0
+        while idx < len(lines):
+            if lines[idx].startswith("####"):
+                assert lines[idx] == border, f"Line {idx + 1}: banner border must be 120 '#' chars"
+                assert idx + 3 < len(lines), f"Line {idx + 1}: truncated 4-line banner"
+                assert lines[idx + 1] == "#", f"Line {idx + 2}: expected bare '#' spacer"
+                assert lines[idx + 2].startswith("# "), f"Line {idx + 3}: expected '# <Section>' title"
+                assert lines[idx + 3] == "#", f"Line {idx + 4}: expected bare '#' spacer"
+                banners.append(lines[idx + 2][2:])
+                idx += 4
+                continue
+            if lines[idx].startswith(".PHONY:"):
+                assert len(lines[idx]) <= 120
+                assert not lines[idx].endswith("\\")
+                for file_var in ("VENV_DIR", "FLAG_FILE", "REQ_FILE", "FILES", "ENV"):
+                    assert f"$({file_var})" not in lines[idx]
+            idx += 1
+
+        assert tuple(banners) == EXPECTED_MAKEFILE_BANNERS
+
+        help_run = subprocess.run(
+            ["make", "--no-print-directory", "help"],
+            cwd=PROJECT_ROOT,
+            env=_clean_make_env(),
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
+        )
+        plain_help = ANSI_ESCAPE_RE.sub("", help_run.stdout)
+        assert plain_help.startswith("Usage:\n  make <target>\n\n")
+
+        sections: list[tuple[str, tuple[str, ...]]] = []
+        for block in plain_help.removeprefix("Usage:\n  make <target>\n\n").strip().split("\n\n"):
+            block_lines = block.splitlines()
+            heading = block_lines[0]
+            targets = tuple(entry.split()[0] for entry in block_lines[1:])
+            sections.append((heading, targets))
+
+        assert tuple(sections) == EXPECTED_HELP_TARGETS
 
     def test_python_sources_are_plain_ascii(self) -> None:
         # Verify Python production modules contain only plain ASCII characters

@@ -2,6 +2,8 @@
 
 ## dev
 
+- Reorganize build sections into a consistent logical order, group build help output with portable section headers,
+  and verify build targets and help output in the unit test suite
 - Add plain-language `Prometheus` and `Grafana` monitoring use case to project documentation with `Telegraf` metric
   ingestion and scrape configuration examples
 
