@@ -58,7 +58,7 @@ CHECK =
 
 ########################################################################################################################
 #
-# Setup & Toolchain
+# Toolchain
 #
 
 $(VENV_DIR)/bin/activate: $(PYTHON_SYS)
@@ -97,29 +97,6 @@ publish: docker-build ## Build, tag, and push container image to REGISTRY
 		$(DOCKER) tag $(BUILD_TAG) $(REGISTRY)/$(PROJECT_NAME):$(PUBLISH_TAG); \
 		$(DOCKER) push $(REGISTRY)/$(PROJECT_NAME):$(PUBLISH_TAG); \
 	fi
-
-########################################################################################################################
-#
-# Lifecycle
-#
-
-##@ Lifecycle
-
-.PHONY: run
-run: build ## Run the service locally using ENV_FILE
-	@set -a; if [ -f "$(ENV_FILE)" ]; then source "$(ENV_FILE)"; fi; set +a; $(PYTHON) -m netgear_lte2mqtt.main
-
-.PHONY: docker-start
-docker-start: $(ENV_FILE) docker-build docker-stop ## Run local Mosquitto broker and service container
-	@$(DOCKER) run -d --rm --name $(MOSQUITTO_CONTAINER) --network host $(MOSQUITTO_IMAGE) \
-		sh -c 'printf "%s\n" "listener 1883" "allow_anonymous true" "log_dest stdout" "log_type all" \
-		>/tmp/mosquitto.conf && exec /usr/sbin/mosquitto -c /tmp/mosquitto.conf'
-	@trap '$(DOCKER) rm -f $(MOSQUITTO_CONTAINER) >/dev/null 2>&1 || true' EXIT; \
-		$(DOCKER) run --rm --name $(PROJECT_NAME) --network host --env-file $(ENV_FILE) $(BUILD_TAG)
-
-.PHONY: docker-stop
-docker-stop: ## Stop local Mosquitto broker and service containers
-	-@$(DOCKER) rm -f $(PROJECT_NAME) $(MOSQUITTO_CONTAINER) >/dev/null 2>&1
 
 ########################################################################################################################
 #
@@ -197,10 +174,36 @@ check-test: | $(FLAG_FILE)
 
 ########################################################################################################################
 #
+# Lifecycle
+#
+
+##@ Lifecycle
+
+.PHONY: run
+run: build ## Run the service locally using ENV_FILE
+	@set -a; if [ -f "$(ENV_FILE)" ]; then source "$(ENV_FILE)"; fi; set +a; $(PYTHON) -m netgear_lte2mqtt.main
+
+.PHONY: docker-start
+docker-start: $(ENV_FILE) docker-build docker-stop ## Run local Mosquitto broker and service container
+	@$(DOCKER) run -d --rm --name $(MOSQUITTO_CONTAINER) --network host $(MOSQUITTO_IMAGE) \
+		sh -c 'printf "%s\n" "listener 1883" "allow_anonymous true" "log_dest stdout" "log_type all" \
+		>/tmp/mosquitto.conf && exec /usr/sbin/mosquitto -c /tmp/mosquitto.conf'
+	@trap '$(DOCKER) rm -f $(MOSQUITTO_CONTAINER) >/dev/null 2>&1 || true' EXIT; \
+		$(DOCKER) run --rm --name $(PROJECT_NAME) --network host --env-file $(ENV_FILE) $(BUILD_TAG)
+
+.PHONY: docker-stop
+docker-stop: ## Stop local Mosquitto broker and service containers
+	-@$(DOCKER) rm -f $(PROJECT_NAME) $(MOSQUITTO_CONTAINER) >/dev/null 2>&1
+
+########################################################################################################################
+#
 # Aliases
 #
 
+.PHONY: run-docker
 run-docker: docker-start
+
+.PHONY: docker-publish
 docker-publish: publish
 
 ########################################################################################################################
@@ -244,4 +247,4 @@ help: ## Display this help message
 		END { for (i = 1; i <= n; i++) printf "\n\033[1m%s\033[0m\n%s", secs[i], help[secs[i]] }' \
 		$(MAKEFILE_LIST)
 
-.PHONY: $(CHECK) run-docker docker-publish setup env all check print print-vars help
+.PHONY: $(CHECK) setup env all check print print-vars help

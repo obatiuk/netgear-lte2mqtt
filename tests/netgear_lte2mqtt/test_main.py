@@ -22,20 +22,20 @@ FORBIDDEN_APP_LIST_RE = re.compile(
 )
 EXPECTED_MAKEFILE_BANNERS = (
     "Configuration",
-    "Setup & Toolchain",
+    "Toolchain",
     "Packages & Services",
-    "Lifecycle",
     "Updates",
     "Cleaning",
     "Verification",
+    "Lifecycle",
     "Aliases",
     "Main Targets",
 )
 EXPECTED_HELP_TARGETS = (
     ("Build", ("build", "docker-build", "publish")),
-    ("Lifecycle", ("run", "docker-start", "docker-stop")),
     ("Maintenance", ("update", "clean")),
     ("Verification", ("format", "lint", "audit", "fix-audit", "test")),
+    ("Lifecycle", ("run", "docker-start", "docker-stop")),
     ("Bootstrap & General", ("setup", "env", "all", "check", "print", "print-vars", "help")),
 )
 DURATION_TOKEN_RE = re.compile(r"(\d+(?:\.\d+)?)(ns|us|\u00b5s|ms|s|m|h)")

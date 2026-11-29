@@ -2,6 +2,8 @@
 
 ## dev
 
+- Rename the virtual environment section banner to toolchain, move service lifecycle targets directly above aliases and
+  main targets, and declare alias phony targets in place
 - Reorganize build sections into a consistent logical order, group build help output with portable section headers,
   and verify build targets and help output in the unit test suite
 - Add plain-language `Prometheus` and `Grafana` monitoring use case to project documentation with `Telegraf` metric
