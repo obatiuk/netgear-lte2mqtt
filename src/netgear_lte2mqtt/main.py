@@ -29,7 +29,7 @@ async def main() -> None:
 
         await app.run()
     except Exception as e:  # noqa: BLE001
-        logger.error(f"Application failed to start: {e}")
+        logger.error("Application failed to start: %s", e)
         sys.exit(1)
 
 

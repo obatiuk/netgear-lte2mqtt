@@ -1,3 +1,4 @@
+import logging
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -172,7 +173,11 @@ class TestMonitorApp:
     @patch("netgear_lte2mqtt.app.MqttClient")
     @patch("netgear_lte2mqtt.app.ModemClient")
     async def test_state_transition_and_recovery_logging(
-        self, mock_modem_cls: MagicMock, mock_mqtt_cls: MagicMock, mock_config: Config
+        self,
+        mock_modem_cls: MagicMock,
+        mock_mqtt_cls: MagicMock,
+        mock_config: Config,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         # Verify state change and connection recovery transitions are logged at INFO level
         mock_mqtt = mock_mqtt_cls.return_value
@@ -198,20 +203,17 @@ class TestMonitorApp:
         app = MonitorApp(mock_config)
         app._modem_client = mock_modem
 
-        with (
-            patch("netgear_lte2mqtt.app.logger.info") as mock_log_info,
-            patch("netgear_lte2mqtt.app.logger.warning") as mock_log_warning,
-            patch("netgear_lte2mqtt.app.logger.debug") as mock_log_debug,
-        ):
+        with caplog.at_level(logging.DEBUG, logger="netgear_lte2mqtt.app"):
             for _ in range(5):
                 await app._poll_and_publish()
 
-            info_messages = [call.args[0] for call in mock_log_info.call_args_list]
-            debug_messages = [call.args[0] for call in mock_log_debug.call_args_list]
-            assert any("Modem state changed" in msg for msg in info_messages)
-            assert any("Modem connection restored" in msg for msg in info_messages)
-            mock_log_warning.assert_called_once()
-            assert any("Modem remains unreachable" in msg for msg in debug_messages)
+        info_messages = [record.getMessage() for record in caplog.records if record.levelno == logging.INFO]
+        warning_messages = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+        debug_messages = [record.getMessage() for record in caplog.records if record.levelno == logging.DEBUG]
+        assert any("Modem state changed" in msg for msg in info_messages)
+        assert any("Modem connection restored" in msg for msg in info_messages)
+        assert len(warning_messages) == 1
+        assert any("Modem remains unreachable" in msg for msg in debug_messages)
 
     def test_healthcheck_lifecycle_and_oserror(self, mock_config: Config, tmp_path: Path) -> None:
         # Verify readiness file creation on startup and removal on cleanup

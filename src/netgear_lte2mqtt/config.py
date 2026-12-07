@@ -2,39 +2,39 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 # Required environment variable names and default configuration values
-REQUIRED_ENV_VARS = ("MODEM_HOST", "MODEM_PASSWORD", "MQTT_HOST")
-DEFAULT_HOST_FIELD_NAME = "host"
-DEFAULT_MQTT_TOPIC = "netgear-lte2mqtt/state"
-DEFAULT_MQTT_PORT = "1883"
-DEFAULT_MQTT_CLIENT_ID = "netgear-lte2mqtt"
-DEFAULT_MQTT_USERNAME = ""
-DEFAULT_MQTT_PASSWORD = ""
-DEFAULT_MQTT_TLS = "false"
-DEFAULT_MQTT_VALIDATE_CERT = "false"
-DEFAULT_MQTT_CA_CERT_PATH = ""
-DEFAULT_MQTT_CONNECTION_TIMEOUT = "60"
-DEFAULT_MQTT_MAX_RETRIES = "5"
-DEFAULT_MQTT_PUBLISH_INTERVAL = "60"
-DEFAULT_LOG_LEVEL = "INFO"
+REQUIRED_ENV_VARS: Final = ("MODEM_HOST", "MODEM_PASSWORD", "MQTT_HOST")
+DEFAULT_HOST_FIELD_NAME: Final = "host"
+DEFAULT_MQTT_TOPIC: Final = "netgear-lte2mqtt/state"
+DEFAULT_MQTT_PORT: Final = "1883"
+DEFAULT_MQTT_CLIENT_ID: Final = "netgear-lte2mqtt"
+DEFAULT_MQTT_USERNAME: Final = ""
+DEFAULT_MQTT_PASSWORD: Final = ""
+DEFAULT_MQTT_TLS: Final = "false"
+DEFAULT_MQTT_VALIDATE_CERT: Final = "false"
+DEFAULT_MQTT_CA_CERT_PATH: Final = ""
+DEFAULT_MQTT_CONNECTION_TIMEOUT: Final = "60"
+DEFAULT_MQTT_MAX_RETRIES: Final = "5"
+DEFAULT_MQTT_PUBLISH_INTERVAL: Final = "60"
+DEFAULT_LOG_LEVEL: Final = "INFO"
 
 # Validation bounds
-MAX_CLIENT_ID_LENGTH = 64
-MIN_PORT = 1
-MAX_PORT = 65535
-MIN_PUBLISH_INTERVAL = 1
-MIN_CONNECTION_TIMEOUT = 5
-MIN_MAX_RETRIES = 0
+MAX_CLIENT_ID_LENGTH: Final = 64
+MIN_PORT: Final = 1
+MAX_PORT: Final = 65535
+MIN_PUBLISH_INTERVAL: Final = 1
+MIN_CONNECTION_TIMEOUT: Final = 5
+MIN_MAX_RETRIES: Final = 0
 
 # Allowed enumerations and secret masking
-VALID_LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
-ALLOWED_TOPIC_PLACEHOLDERS = ("model", "serial_number")
-SENSITIVE_FIELDS = frozenset({"MODEM_PASSWORD", "MQTT_PASSWORD"})
-MASKED_SECRET = "******"
+VALID_LOG_LEVELS: Final = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+ALLOWED_TOPIC_PLACEHOLDERS: Final = ("model", "serial_number")
+SENSITIVE_FIELDS: Final = frozenset({"MODEM_PASSWORD", "MQTT_PASSWORD"})
+MASKED_SECRET: Final = "******"
 
-_PLACEHOLDER_PATTERN = re.compile(r"\{([^{}]*)\}")
+_PLACEHOLDER_PATTERN: Final = re.compile(r"\{([^{}]*)\}")
 
 
 class ConfigError(ValueError):
@@ -67,6 +67,51 @@ class Config:
             key: (MASKED_SECRET if getattr(self, key) else "") if key in SENSITIVE_FIELDS else getattr(self, key)
             for key in self.__slots__
         }
+
+
+def get_config() -> Config:
+    """Reads configuration from environment variables and returns a validated Config object."""
+    for var in REQUIRED_ENV_VARS:
+        if var not in os.environ:
+            raise ConfigError(f"Required environment variable '{var}' not set.")
+
+    mqtt_username = os.environ.get("MQTT_USERNAME", DEFAULT_MQTT_USERNAME).strip()
+    mqtt_password = os.environ.get("MQTT_PASSWORD", DEFAULT_MQTT_PASSWORD)
+    if mqtt_password and not mqtt_username:
+        raise ConfigError("MQTT_USERNAME must be set when MQTT_PASSWORD is provided.")
+
+    mqtt_tls = _parse_bool(
+        os.environ.get("MQTT_TLS", DEFAULT_MQTT_TLS), "MQTT_TLS must be boolean ('true' or 'false')."
+    )
+    mqtt_validate_cert = _parse_bool(
+        os.environ.get("MQTT_VALIDATE_CERT", DEFAULT_MQTT_VALIDATE_CERT),
+        "MQTT_VALIDATE_CERT must be boolean ('true' or 'false').",
+    )
+    mqtt_ca_cert_path = _validate_ca_cert_path(
+        os.environ.get("MQTT_CA_CERT_PATH", DEFAULT_MQTT_CA_CERT_PATH), mqtt_tls=mqtt_tls
+    )
+
+    return Config(
+        MODEM_HOST=_validate_host(os.environ["MODEM_HOST"], "MODEM_HOST"),
+        MODEM_PASSWORD=_validate_password(os.environ["MODEM_PASSWORD"]),
+        MQTT_TOPIC=_validate_mqtt_topic(os.environ.get("MQTT_TOPIC", DEFAULT_MQTT_TOPIC)),
+        MQTT_HOST=_validate_host(os.environ["MQTT_HOST"], "MQTT_HOST"),
+        MQTT_PORT=_parse_int("MQTT_PORT", DEFAULT_MQTT_PORT, min_val=MIN_PORT, max_val=MAX_PORT),
+        MQTT_CLIENT_ID=_validate_mqtt_client_id(os.environ.get("MQTT_CLIENT_ID", DEFAULT_MQTT_CLIENT_ID)),
+        MQTT_USERNAME=mqtt_username,
+        MQTT_PASSWORD=mqtt_password,
+        MQTT_TLS=mqtt_tls,
+        MQTT_VALIDATE_CERT=mqtt_validate_cert,
+        MQTT_CA_CERT_PATH=mqtt_ca_cert_path,
+        MQTT_CONNECTION_TIMEOUT=_parse_int(
+            "MQTT_CONNECTION_TIMEOUT", DEFAULT_MQTT_CONNECTION_TIMEOUT, min_val=MIN_CONNECTION_TIMEOUT
+        ),
+        MQTT_MAX_RETRIES=_parse_int("MQTT_MAX_RETRIES", DEFAULT_MQTT_MAX_RETRIES, min_val=MIN_MAX_RETRIES),
+        MQTT_PUBLISH_INTERVAL=_parse_int(
+            "MQTT_PUBLISH_INTERVAL", DEFAULT_MQTT_PUBLISH_INTERVAL, min_val=MIN_PUBLISH_INTERVAL
+        ),
+        LOG_LEVEL=_validate_log_level(os.environ.get("LOG_LEVEL", DEFAULT_LOG_LEVEL)),
+    )
 
 
 def _validate_host(host: str, field_name: str = DEFAULT_HOST_FIELD_NAME) -> str:
@@ -164,48 +209,3 @@ def _parse_bool(s: str, error_msg: str) -> bool:
             return False
         case _:
             raise ConfigError(error_msg)
-
-
-def get_config() -> Config:
-    """Reads configuration from environment variables and returns a validated Config object."""
-    for var in REQUIRED_ENV_VARS:
-        if var not in os.environ:
-            raise ConfigError(f"Required environment variable '{var}' not set.")
-
-    mqtt_username = os.environ.get("MQTT_USERNAME", DEFAULT_MQTT_USERNAME).strip()
-    mqtt_password = os.environ.get("MQTT_PASSWORD", DEFAULT_MQTT_PASSWORD)
-    if mqtt_password and not mqtt_username:
-        raise ConfigError("MQTT_USERNAME must be set when MQTT_PASSWORD is provided.")
-
-    mqtt_tls = _parse_bool(
-        os.environ.get("MQTT_TLS", DEFAULT_MQTT_TLS), "MQTT_TLS must be boolean ('true' or 'false')."
-    )
-    mqtt_validate_cert = _parse_bool(
-        os.environ.get("MQTT_VALIDATE_CERT", DEFAULT_MQTT_VALIDATE_CERT),
-        "MQTT_VALIDATE_CERT must be boolean ('true' or 'false').",
-    )
-    mqtt_ca_cert_path = _validate_ca_cert_path(
-        os.environ.get("MQTT_CA_CERT_PATH", DEFAULT_MQTT_CA_CERT_PATH), mqtt_tls=mqtt_tls
-    )
-
-    return Config(
-        MODEM_HOST=_validate_host(os.environ["MODEM_HOST"], "MODEM_HOST"),
-        MODEM_PASSWORD=_validate_password(os.environ["MODEM_PASSWORD"]),
-        MQTT_TOPIC=_validate_mqtt_topic(os.environ.get("MQTT_TOPIC", DEFAULT_MQTT_TOPIC)),
-        MQTT_HOST=_validate_host(os.environ["MQTT_HOST"], "MQTT_HOST"),
-        MQTT_PORT=_parse_int("MQTT_PORT", DEFAULT_MQTT_PORT, min_val=MIN_PORT, max_val=MAX_PORT),
-        MQTT_CLIENT_ID=_validate_mqtt_client_id(os.environ.get("MQTT_CLIENT_ID", DEFAULT_MQTT_CLIENT_ID)),
-        MQTT_USERNAME=mqtt_username,
-        MQTT_PASSWORD=mqtt_password,
-        MQTT_TLS=mqtt_tls,
-        MQTT_VALIDATE_CERT=mqtt_validate_cert,
-        MQTT_CA_CERT_PATH=mqtt_ca_cert_path,
-        MQTT_CONNECTION_TIMEOUT=_parse_int(
-            "MQTT_CONNECTION_TIMEOUT", DEFAULT_MQTT_CONNECTION_TIMEOUT, min_val=MIN_CONNECTION_TIMEOUT
-        ),
-        MQTT_MAX_RETRIES=_parse_int("MQTT_MAX_RETRIES", DEFAULT_MQTT_MAX_RETRIES, min_val=MIN_MAX_RETRIES),
-        MQTT_PUBLISH_INTERVAL=_parse_int(
-            "MQTT_PUBLISH_INTERVAL", DEFAULT_MQTT_PUBLISH_INTERVAL, min_val=MIN_PUBLISH_INTERVAL
-        ),
-        LOG_LEVEL=_validate_log_level(os.environ.get("LOG_LEVEL", DEFAULT_LOG_LEVEL)),
-    )

@@ -2,6 +2,9 @@
 
 ## dev
 
+- Reorder service classes, public entrypoints, and private helpers across source modules onto the top-down Python
+  ordering spine, switch log calls to lazy percent formatting with final module-constant annotations, and tighten
+  Python 3.14 linter, type checker, and test runner settings without changing runtime behavior
 - Reorder example Compose service keys into a consistent logical order
 - Remove container, build, workflow, and static source meta-tests from the entrypoint unit test module
 - Rename the virtual environment section banner to toolchain, move service lifecycle targets directly above aliases and

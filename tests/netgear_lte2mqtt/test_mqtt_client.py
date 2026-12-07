@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import ssl
 from dataclasses import replace
 from types import MappingProxyType
@@ -197,7 +198,7 @@ class TestMqttClient:
     @pytest.mark.asyncio
     @patch("netgear_lte2mqtt.mqtt_client.Client")
     async def test_unlimited_retries_logs_ascii_unlimited_label(
-        self, mock_client_cls: MagicMock, mock_config: Config
+        self, mock_client_cls: MagicMock, mock_config: Config, caplog: pytest.LogCaptureFixture
     ) -> None:
         # Verify MQTT_MAX_RETRIES=0 logs plain-ASCII unlimited retry progress
         mock_client = mock_client_cls.return_value
@@ -207,12 +208,13 @@ class TestMqttClient:
 
         with (
             patch("asyncio.sleep", return_value=None),
-            patch("netgear_lte2mqtt.mqtt_client.logger.warning") as mock_log_warning,
+            caplog.at_level(logging.WARNING, logger="netgear_lte2mqtt.mqtt_client"),
         ):
             await client.connect()
 
-        mock_log_warning.assert_called_once()
-        assert "attempt 1/unlimited failed" in mock_log_warning.call_args.args[0]
+        warnings = [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+        assert len(warnings) == 1
+        assert "attempt 1/unlimited failed" in warnings[0]
 
     @patch("netgear_lte2mqtt.mqtt_client.Client")
     def test_publish_skipped_when_session_inactive(self, mock_client_cls: MagicMock, mock_config: Config) -> None:

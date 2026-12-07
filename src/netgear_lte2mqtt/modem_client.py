@@ -1,5 +1,5 @@
 import logging
-from typing import Any
+from typing import Any, Final
 
 import aiohttp
 from eternalegypt import Modem
@@ -8,9 +8,9 @@ from netgear_lte2mqtt.config import Config
 
 logger = logging.getLogger(__name__)
 
-MAX_STATUS_ATTEMPTS = 2
+MAX_STATUS_ATTEMPTS: Final = 2
 
-STATUS_FIELDS = (
+STATUS_FIELDS: Final = (
     "model",
     "serial_number",
     "wire_connected",
@@ -43,12 +43,12 @@ class ModemClient:
 
     async def login(self) -> None:
         """Performs authentication with the modem."""
-        logger.debug(f"Authenticating with modem at {self._config.MODEM_HOST}...")
+        logger.debug("Authenticating with modem at %s...", self._config.MODEM_HOST)
         try:
             await self._modem.login(password=self._config.MODEM_PASSWORD)
-            logger.info(f"Successfully logged into modem at {self._config.MODEM_HOST}")
+            logger.info("Successfully logged into modem at %s", self._config.MODEM_HOST)
         except Exception as e:
-            logger.error(f"Failed to log into modem at {self._config.MODEM_HOST}: {e}")
+            logger.error("Failed to log into modem at %s: %s", self._config.MODEM_HOST, e)
             raise
 
     async def get_status(self) -> dict[str, Any] | None:
@@ -60,7 +60,10 @@ class ModemClient:
         for attempt in range(MAX_STATUS_ATTEMPTS):
             try:
                 logger.debug(
-                    f"Polling modem at {self._config.MODEM_HOST} (attempt {attempt + 1}/{MAX_STATUS_ATTEMPTS})..."
+                    "Polling modem at %s (attempt %d/%d)...",
+                    self._config.MODEM_HOST,
+                    attempt + 1,
+                    MAX_STATUS_ATTEMPTS,
                 )
                 result = await self._modem.information()
                 # eternalegypt returns None fields without raising when the web session expires
@@ -74,21 +77,23 @@ class ModemClient:
                     status["model"] = items.get("general.model")
 
                 logger.debug(
-                    f"Modem poll succeeded: model={status.get('model')}, "
-                    f"serial_number={status.get('serial_number')}, "
-                    f"upstream={status.get('upstream')}, "
-                    f"wire_connected={status.get('wire_connected')}, "
-                    f"mobile_connected={status.get('mobile_connected')}"
+                    "Modem poll succeeded: model=%s, serial_number=%s, upstream=%s, "
+                    "wire_connected=%s, mobile_connected=%s",
+                    status.get("model"),
+                    status.get("serial_number"),
+                    status.get("upstream"),
+                    status.get("wire_connected"),
+                    status.get("mobile_connected"),
                 )
                 return status
             except Exception as e:  # noqa: BLE001
                 if attempt < MAX_STATUS_ATTEMPTS - 1:
-                    logger.debug(f"Error retrieving modem status ({e}), attempting re-login...")
+                    logger.debug("Error retrieving modem status (%s), attempting re-login...", e)
                     try:
                         await self.login()
                     except Exception:  # noqa: BLE001
                         logger.error("Re-login attempt failed; aborting current status poll")
                         return None
                 else:
-                    logger.error(f"Error retrieving modem status after re-login: {e}")
+                    logger.error("Error retrieving modem status after re-login: %s", e)
         return None
