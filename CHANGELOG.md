@@ -2,6 +2,7 @@
 
 ## dev
 
+- Reorder example Compose service keys into a consistent logical order
 - Remove container, build, workflow, and static source meta-tests from the entrypoint unit test module
 - Rename the virtual environment section banner to toolchain, move service lifecycle targets directly above aliases and
   main targets, and declare alias phony targets in place
