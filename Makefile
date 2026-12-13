@@ -47,7 +47,7 @@ export PROJECT_NAME := $(notdir $(PROJECT_ROOT))
 export BUILD_VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null || echo latest)
 
 BUILD_TAG ?= $(PROJECT_NAME):$(BUILD_VERSION)
-MOSQUITTO_IMAGE := eclipse-mosquitto:2.1
+MOSQUITTO_IMAGE := docker.io/library/eclipse-mosquitto:2.1.4-alpine
 MOSQUITTO_CONTAINER := mqtt-broker
 OCI_SOURCE_LABEL := org.opencontainers.image.source=https://github.com/obatiuk/$(PROJECT_NAME)
 
@@ -166,11 +166,15 @@ fix-audit: | $(FLAG_FILE) ## Auto-fix vulnerable dependencies and relock
 
 .PHONY: test
 test: | $(FLAG_FILE) ## Run unit tests with coverage report
-	@$(PYTHON) -m pytest --cov=$(PKG_DIR) --cov-report=term-missing $(TESTS_DIR)
+	@$(PYTHON) -m pytest --cov=$(PKG_DIR) --cov-report=term-missing $(TESTS_DIR)/netgear_lte2mqtt
+
+.PHONY: test-integration
+test-integration: | $(FLAG_FILE) ## Run standalone integration tests against pinned Mosquitto
+	@DOCKER="$(DOCKER)" MOSQUITTO_IMAGE="$(MOSQUITTO_IMAGE)" $(PYTHON) -m pytest -m integration $(TESTS_DIR)/integration
 
 CHECK += check-test
 check-test: | $(FLAG_FILE)
-	@$(PYTHON) -m pytest $(TESTS_DIR)
+	@$(PYTHON) -m pytest $(TESTS_DIR)/netgear_lte2mqtt
 
 ########################################################################################################################
 #

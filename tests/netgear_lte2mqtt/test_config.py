@@ -50,7 +50,7 @@ class TestConfig:
             assert config.MQTT_USERNAME == ""
             assert config.MQTT_PASSWORD == ""
             assert config.MQTT_TLS is False
-            assert config.MQTT_VALIDATE_CERT is False
+            assert config.MQTT_VALIDATE_CERT is True
             assert config.MQTT_CLIENT_ID == "netgear-lte2mqtt"
             assert config.MQTT_CA_CERT_PATH == ""
             assert config.MQTT_CONNECTION_TIMEOUT == 60
@@ -88,6 +88,14 @@ class TestConfig:
             assert config.MQTT_CLIENT_ID == "custom-client"
             assert config.MQTT_CA_CERT_PATH == str(cert_file)
             assert config.LOG_LEVEL == "DEBUG"
+
+    def test_tls_enabled_validates_cert_by_default(self, base_env: dict[str, str]) -> None:
+        # Verify enabling MQTT_TLS enforces certificate verification unless explicitly disabled
+        env = {**base_env, "MQTT_TLS": "true"}
+        with patch.dict(os.environ, env, clear=True):
+            config = get_config()
+            assert config.MQTT_TLS is True
+            assert config.MQTT_VALIDATE_CERT is True
 
     @pytest.mark.parametrize(
         ("var", "value", "expected_error"),

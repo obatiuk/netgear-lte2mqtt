@@ -98,6 +98,22 @@ class TestMqttClient:
         )
 
     @patch("netgear_lte2mqtt.mqtt_client.Client")
+    def test_publish_empty_status_omits_message_expiry(self, mock_client_cls: MagicMock, mock_config: Config) -> None:
+        # Regression: Verify empty status '{}' publishes omit MessageExpiryInterval to match non-expiring Last Will
+        mock_client = mock_client_cls.return_value
+        mock_client.publish.return_value = (0, None)
+        client = MqttClient(mock_config)
+
+        published = client.publish_status({})
+
+        assert published is True
+        call_args, call_kwargs = mock_client.publish.call_args
+        assert call_args == (mock_config.MQTT_TOPIC, json.dumps({}))
+        assert call_kwargs["qos"] == 1
+        assert call_kwargs["retain"] is True
+        assert call_kwargs["properties"] is None
+
+    @patch("netgear_lte2mqtt.mqtt_client.Client")
     def test_publish_status_accepts_readonly_mapping(self, mock_client_cls: MagicMock, mock_config: Config) -> None:
         # Verify publish_status accepts any collections.abc.Mapping and serializes it to JSON
         mock_client = mock_client_cls.return_value
@@ -237,6 +253,25 @@ class TestMqttClient:
         client._on_connect(None, None, None, 0)
         assert client.publish_status({"wire_connected": True}) is True
         mock_client.publish.assert_called_once()
+
+    @pytest.mark.asyncio
+    @patch("netgear_lte2mqtt.mqtt_client.Client")
+    async def test_connect_sets_session_active_before_loop_start(
+        self, mock_client_cls: MagicMock, mock_config: Config
+    ) -> None:
+        # Regression: Verify immediate CONNACK refusal during loop_start is not overwritten back to active
+        mock_client = mock_client_cls.return_value
+        client = MqttClient(mock_config)
+
+        def refuse_during_loop_start() -> None:
+            client._on_connect(None, None, None, 135)
+
+        mock_client.loop_start.side_effect = refuse_during_loop_start
+
+        await client.connect()
+
+        assert client.publish_status({"wire_connected": True}) is False
+        mock_client.publish.assert_not_called()
 
     @patch("netgear_lte2mqtt.mqtt_client.Client")
     def test_setup_tls_enabled(self, mock_client_cls: MagicMock, mock_config: Config) -> None:

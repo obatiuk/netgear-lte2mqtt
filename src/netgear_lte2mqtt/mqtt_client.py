@@ -115,9 +115,9 @@ class MqttClient:
                 else:
                     await asyncio.sleep(wait_time)
 
-        self._client.loop_start()
         self._connected = True
         self._session_active = True
+        self._client.loop_start()
 
     def publish_status(self, status: Mapping[str, Any], *, wait: bool = False) -> bool:
         """Publishes the modem status dictionary as JSON to the configured MQTT topic."""
@@ -126,7 +126,9 @@ class MqttClient:
             return False
 
         serializable = status if isinstance(status, dict) else dict(status)
-        payload = json.dumps(serializable) if serializable else EMPTY_STATUS_PAYLOAD
+        is_empty = not serializable
+        payload = EMPTY_STATUS_PAYLOAD if is_empty else json.dumps(serializable)
+        properties = None if is_empty else self._publish_properties
 
         try:
             result = self._client.publish(
@@ -134,17 +136,19 @@ class MqttClient:
                 payload,
                 qos=MQTT_QOS,
                 retain=True,
-                properties=self._publish_properties,
+                properties=properties,
             )
             if result[0] == MQTT_SUCCESS_RC:
                 if wait and hasattr(result, "wait_for_publish"):
                     result.wait_for_publish(timeout=PUBLISH_TIMEOUT_SECONDS)
-                expiry_seconds = self._config.MQTT_PUBLISH_INTERVAL * EXPIRY_INTERVAL_MULTIPLIER
+                expiry_label = (
+                    "none" if is_empty else f"{self._config.MQTT_PUBLISH_INTERVAL * EXPIRY_INTERVAL_MULTIPLIER}s"
+                )
                 logger.debug(
-                    "Published status to topic '%s' (qos=%d, retain=True, expiry=%ds): %s",
+                    "Published status to topic '%s' (qos=%d, retain=True, expiry=%s): %s",
                     self._topic,
                     MQTT_QOS,
-                    expiry_seconds,
+                    expiry_label,
                     payload,
                 )
                 return True

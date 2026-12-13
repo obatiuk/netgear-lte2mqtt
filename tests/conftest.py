@@ -44,7 +44,7 @@ def mock_config(helpers: Any) -> Config:
         MQTT_USERNAME="",
         MQTT_PASSWORD="",
         MQTT_TLS=False,
-        MQTT_VALIDATE_CERT=False,
+        MQTT_VALIDATE_CERT=True,
         MQTT_CA_CERT_PATH="",
         MQTT_CONNECTION_TIMEOUT=60,
         MQTT_MAX_RETRIES=3,

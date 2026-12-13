@@ -1,0 +1,20 @@
+services:
+  # Primary Mosquitto broker with anonymous, authenticated, and TLS listeners
+  mosquitto:
+    image: ${MOSQUITTO_IMAGE:-docker.io/library/eclipse-mosquitto:2.1.4-alpine}
+    ports:
+      - "127.0.0.1:${MQTT_PLAIN_PORT:-18831}:1883"
+      - "127.0.0.1:${MQTT_AUTH_PORT:-18832}:1884"
+      - "127.0.0.1:${MQTT_TLS_PORT:-18833}:8883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro,z
+      - ./passwd:/mosquitto/config/passwd:ro,z
+      - ${INTEGRATION_CERT_DIR:?INTEGRATION_CERT_DIR must point to generated TLS certs}:/mosquitto/certs:ro,z
+
+  # Dedicated broker service for stop/start reconnect integration tests
+  mosquitto-restart:
+    image: ${MOSQUITTO_IMAGE:-docker.io/library/eclipse-mosquitto:2.1.4-alpine}
+    ports:
+      - "127.0.0.1:${MQTT_RESTART_PORT:-18834}:1883"
+    volumes:
+      - ./mosquitto-restart.conf:/mosquitto/config/mosquitto.conf:ro,z

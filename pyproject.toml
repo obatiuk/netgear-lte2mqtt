@@ -27,7 +27,11 @@ reportUnnecessaryTypeIgnoreComment = "error"
 # Pytest test runner configuration
 [tool.pytest.ini_options]
 pythonpath = ["src"]
-addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests/netgear_lte2mqtt"]
+addopts = "-ra --strict-markers --strict-config -m 'not integration'"
 filterwarnings = ["error"]
+markers = [
+    "integration: standalone end-to-end tests against a pinned Mosquitto broker container",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"

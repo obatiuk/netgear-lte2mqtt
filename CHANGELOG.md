@@ -2,6 +2,13 @@
 
 ## dev
 
+- Enable `TLS` certificate verification by default when `MQTT` `TLS` is turned on
+- Detect expired modem sessions across failover and non-failover models and narrow modem polling error handling to
+  operational network and `API` failures
+- Fix `MQTT` session-active initialization race before starting the background loop and omit message expiry on empty
+  offline payloads so graceful shutdown, modem outages, and Last Will behave consistently
+- Add standalone Compose-backed end-to-end integration test suite against the pinned `Mosquitto` `2.1.4-alpine`
+  container image and update build and example Compose image pins to that tag
 - Reorder service classes, public entrypoints, and private helpers across source modules onto the top-down Python
   ordering spine, switch log calls to lazy percent formatting with final module-constant annotations, and tighten
   Python 3.14 linter, type checker, and test runner settings without changing runtime behavior

@@ -624,7 +624,7 @@ See [deploy/.env.full.example](deploy/.env.full.example) for a complete template
 - `MQTT_CONNECTION_TIMEOUT`: Broker connection timeout in seconds, minimum `5` (default: `60`)
 - `MQTT_MAX_RETRIES`: Startup connection retries, `0` for unlimited (default: `5`)
 - `MQTT_TLS`: Enable `TLS` (`true`/`false`, default: `false`)
-- `MQTT_VALIDATE_CERT`: Verify broker `TLS` certificate (`true`/`false`, default: `false`)
+- `MQTT_VALIDATE_CERT`: Verify broker `TLS` certificate (`true`/`false`, default: `true`)
 - `MQTT_CA_CERT_PATH`: Path to custom `CA` certificate file (default: empty, uses system `CA`s)
 - `LOG_LEVEL`: Logging verbosity, case-insensitive (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`; default: `INFO`)
 

@@ -2,7 +2,7 @@ services:
   # Local MQTT broker
   mosquitto:
     container_name: mqtt-broker
-    image: eclipse-mosquitto:2.1
+    image: eclipse-mosquitto:2.1.4-alpine
     configs:
       - source: mosquitto.conf
         target: /mosquitto/config/mosquitto.conf
