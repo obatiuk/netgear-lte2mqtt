@@ -21,7 +21,8 @@ from aiohttp import web
 from paho.mqtt.client import Client, MQTTv5
 from paho.mqtt.enums import CallbackAPIVersion
 
-from netgear_lte2mqtt.app import MonitorApp
+from netgear_lte2mqtt import app as app_module
+from netgear_lte2mqtt.app import HEARTBEAT_FILE, MonitorApp
 from netgear_lte2mqtt.config import Config, get_config
 from netgear_lte2mqtt.mqtt_client import MqttClient
 
@@ -565,7 +566,24 @@ async def fake_modem() -> AsyncIterator[FakeNetgearModem]:
         await modem.stop()
 
 
+@pytest.fixture
+def preserve_host_heartbeat() -> Iterator[None]:
+    """Removes the host heartbeat file created by a SIGKILLed subprocess unless it existed beforehand."""
+    # Subprocess imports netgear_lte2mqtt.app fresh and always writes the default HEARTBEAT_FILE path.
+    heartbeat_existed = HEARTBEAT_FILE.exists()
+    try:
+        yield
+    finally:
+        if not heartbeat_existed:
+            HEARTBEAT_FILE.unlink(missing_ok=True)
+
+
 class TestMosquittoEndToEnd:
+    @pytest.fixture(autouse=True)
+    def isolate_heartbeat_file(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Isolates in-process MonitorApp readiness file operations to a per-test temporary path."""
+        monkeypatch.setattr(app_module, "HEARTBEAT_FILE", tmp_path / "healthcheck")
+
     @pytest.mark.asyncio
     async def test_poll_session_recovery_outage_and_graceful_shutdown(
         self, mosquitto_broker: MosquittoEndpoints, fake_modem: FakeNetgearModem
@@ -717,6 +735,7 @@ class TestMosquittoEndToEnd:
             empty_client.disconnect()
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("preserve_host_heartbeat")
     async def test_sigkill_delivers_retained_last_will_on_dynamic_topic(
         self, mosquitto_broker: MosquittoEndpoints, fake_modem: FakeNetgearModem
     ) -> None:
@@ -880,7 +899,7 @@ class TestMosquittoEndToEnd:
         finally:
             insecure_client.disconnect()
 
-        # 4. Bad credentials on authenticated listener mark session inactive and reject publishes
+        # 4. Bad credentials on authenticated listener fail connect() with ConnectionError and reject publishes
         auth_topic = f"netgear-lte2mqtt/e2e-auth-{uuid.uuid4().hex[:8]}/state"
         bad_auth_client = MqttClient(
             _make_config(
@@ -890,13 +909,12 @@ class TestMosquittoEndToEnd:
                 mqtt_topic=auth_topic,
                 mqtt_username="wronguser",
                 mqtt_password="wrongpassword",
+                mqtt_max_retries=1,
             )
         )
-        await bad_auth_client.connect()
         try:
-            deadline = time.monotonic() + MESSAGE_TIMEOUT_SECONDS
-            while bad_auth_client._session_active and time.monotonic() < deadline:
-                await asyncio.sleep(0.05)
+            with pytest.raises(ConnectionError):
+                await bad_auth_client.connect()
             assert bad_auth_client._session_active is False
             assert bad_auth_client.publish_status({"wire_connected": True}) is False
         finally:

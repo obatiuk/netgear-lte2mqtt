@@ -13,3 +13,4 @@ requirements.txt
 .env
 netgear-lte2mqtt.iml
 .geminiignore
+NOTES.md

@@ -31,6 +31,7 @@ PYTHON := $(VENV_DIR)/bin/python
 PIP := $(PYTHON) -m pip
 PIPENV := $(PYTHON) -m pipenv
 DOCKER ?= /usr/bin/podman
+DOCKER_BUILD_FLAGS := $(if $(findstring podman,$(notdir $(DOCKER))),--format docker,)
 
 # Files and targets
 ENV_FILE ?= $(PROJECT_ROOT)/.env
@@ -85,9 +86,9 @@ $(REQ_FILE): $(PIP_FILE) | $(FLAG_FILE)
 build: format lint audit test $(SOURCES) ## Run format, lint, dependency audit, and unit tests
 
 .PHONY: docker-build
-docker-build: build $(REQ_FILE) $(DOCKER_FILE) ## Build container image locally
+docker-build: check $(REQ_FILE) $(DOCKER_FILE) ## Build container image locally
 	@trap 'rm -f $(REQ_FILE)' EXIT; \
-		$(DOCKER) build --format docker --pull -t $(BUILD_TAG) -f $(DOCKER_FILE) .
+		$(DOCKER) build $(DOCKER_BUILD_FLAGS) --pull -t $(BUILD_TAG) -f $(DOCKER_FILE) .
 
 .PHONY: publish
 publish: docker-build ## Build, tag, and push container image to REGISTRY

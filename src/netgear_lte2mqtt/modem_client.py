@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 
 MAX_STATUS_ATTEMPTS: Final = 2
 NON_FAILOVER_REQUIRED_FIELDS: Final = ("serial_number", "connection_text", "radio_quality")
+# eternalegypt decodes modem HTTP bodies via aiohttp response.text() without catching malformed bytes
+MODEM_OPERATIONAL_ERRORS: Final = (EternalEgyptError, aiohttp.ClientError, TimeoutError, UnicodeDecodeError)
 
 STATUS_FIELDS: Final = (
     "model",
@@ -69,7 +71,7 @@ class ModemClient:
             )
             try:
                 result = await self._modem.information()
-            except (EternalEgyptError, aiohttp.ClientError, TimeoutError) as e:
+            except MODEM_OPERATIONAL_ERRORS as e:
                 logger.error("Error retrieving modem status: %s", e)
                 return None
 
@@ -79,7 +81,7 @@ class ModemClient:
                     logger.debug("Modem session expired; attempting re-login...")
                     try:
                         await self.login()
-                    except EternalEgyptError, aiohttp.ClientError, TimeoutError:
+                    except MODEM_OPERATIONAL_ERRORS:
                         logger.error("Re-login attempt failed; aborting current status poll")
                         return None
                     continue

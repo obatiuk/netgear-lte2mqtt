@@ -94,7 +94,7 @@ def get_config() -> Config:
     return Config(
         MODEM_HOST=_validate_host(os.environ["MODEM_HOST"], "MODEM_HOST"),
         MODEM_PASSWORD=_validate_password(os.environ["MODEM_PASSWORD"]),
-        MQTT_TOPIC=_validate_mqtt_topic(os.environ.get("MQTT_TOPIC", DEFAULT_MQTT_TOPIC)),
+        MQTT_TOPIC=validate_mqtt_topic(os.environ.get("MQTT_TOPIC", DEFAULT_MQTT_TOPIC)),
         MQTT_HOST=_validate_host(os.environ["MQTT_HOST"], "MQTT_HOST"),
         MQTT_PORT=_parse_int("MQTT_PORT", DEFAULT_MQTT_PORT, min_val=MIN_PORT, max_val=MAX_PORT),
         MQTT_CLIENT_ID=_validate_mqtt_client_id(os.environ.get("MQTT_CLIENT_ID", DEFAULT_MQTT_CLIENT_ID)),
@@ -114,24 +114,7 @@ def get_config() -> Config:
     )
 
 
-def _validate_host(host: str, field_name: str = DEFAULT_HOST_FIELD_NAME) -> str:
-    """Validates that the host string is a non-empty hostname or IP without a URL scheme."""
-    if not isinstance(host, str) or not host.strip():
-        raise ConfigError(f"Invalid {field_name}: '{host}'")
-    cleaned = host.strip()
-    if "://" in cleaned or any(ch.isspace() for ch in cleaned):
-        raise ConfigError(f"Invalid {field_name}: '{host}'. Must be a hostname or IP without URL scheme or spaces.")
-    return cleaned
-
-
-def _validate_password(password: str) -> str:
-    """Validates that the modem password is a non-empty string."""
-    if not isinstance(password, str) or not password.strip():
-        raise ConfigError("MODEM_PASSWORD must be a non-empty string.")
-    return password
-
-
-def _validate_mqtt_topic(topic: str) -> str:
+def validate_mqtt_topic(topic: str) -> str:
     """Validates the MQTT topic and any {model} or {serial_number} placeholders."""
     if not isinstance(topic, str) or not topic.strip():
         raise ConfigError(f"Invalid MQTT topic: '{topic}'")
@@ -154,6 +137,23 @@ def _validate_mqtt_topic(topic: str) -> str:
         raise ConfigError(f"MQTT topic contains unbalanced braces: '{cleaned}'")
 
     return cleaned
+
+
+def _validate_host(host: str, field_name: str = DEFAULT_HOST_FIELD_NAME) -> str:
+    """Validates that the host string is a non-empty hostname or IP without a URL scheme."""
+    if not isinstance(host, str) or not host.strip():
+        raise ConfigError(f"Invalid {field_name}: '{host}'")
+    cleaned = host.strip()
+    if "://" in cleaned or any(ch.isspace() for ch in cleaned):
+        raise ConfigError(f"Invalid {field_name}: '{host}'. Must be a hostname or IP without URL scheme or spaces.")
+    return cleaned
+
+
+def _validate_password(password: str) -> str:
+    """Validates that the modem password is a non-empty string."""
+    if not isinstance(password, str) or not password.strip():
+        raise ConfigError("MODEM_PASSWORD must be a non-empty string.")
+    return password
 
 
 def _validate_mqtt_client_id(client_id: str) -> str:

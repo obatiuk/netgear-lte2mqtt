@@ -225,17 +225,30 @@ class TestModemClient:
         assert mock_modem.information.call_count == MAX_STATUS_ATTEMPTS
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            EternalEgyptError("Login Failed"),
+            aiohttp.ClientError("Connection reset"),
+            TimeoutError("Request timed out"),
+            UnicodeDecodeError("utf-8", b"\xff\xfe", 0, 1, "invalid start byte"),
+        ],
+    )
     @patch("netgear_lte2mqtt.modem_client.Modem")
     async def test_get_status_error_when_relogin_fails(
-        self, mock_modem_cls: MagicMock, mock_config: Config, mock_session: MagicMock
+        self,
+        mock_modem_cls: MagicMock,
+        mock_config: Config,
+        mock_session: MagicMock,
+        exc: Exception,
     ) -> None:
-        # Verify failed re-authentication after expired session aborts the poll and returns None
+        # Regression: Verify operational re-login errors after expired session abort the poll and return None
         mock_modem = mock_modem_cls.return_value
         expired_result = MagicMock()
         expired_result.items = {"session.userrole": "Guest"}
         expired_result.wire_connected = None
         mock_modem.information = AsyncMock(return_value=expired_result)
-        mock_modem.login = AsyncMock(side_effect=EternalEgyptError("Login Failed"))
+        mock_modem.login = AsyncMock(side_effect=exc)
 
         client = ModemClient(mock_config, mock_session)
         status = await client.get_status()
@@ -251,6 +264,7 @@ class TestModemClient:
             EternalEgyptError("Autologin failed"),
             aiohttp.ClientError("Connection reset"),
             TimeoutError("Request timed out"),
+            UnicodeDecodeError("utf-8", b"\xff\xfe", 0, 1, "invalid start byte"),
         ],
     )
     @patch("netgear_lte2mqtt.modem_client.Modem")
@@ -274,17 +288,28 @@ class TestModemClient:
         assert mock_modem.information.call_count == 1
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            TypeError("unexpected bug"),
+            ValueError("unexpected value bug"),
+        ],
+    )
     @patch("netgear_lte2mqtt.modem_client.Modem")
     async def test_get_status_propagates_unexpected_programming_error(
-        self, mock_modem_cls: MagicMock, mock_config: Config, mock_session: MagicMock
+        self,
+        mock_modem_cls: MagicMock,
+        mock_config: Config,
+        mock_session: MagicMock,
+        exc: Exception,
     ) -> None:
-        # Regression: Verify unexpected programming errors are not swallowed as modem outages
+        # Regression: Verify unexpected programming errors (including generic ValueError) are not swallowed
         mock_modem = mock_modem_cls.return_value
         mock_modem.login = AsyncMock()
-        mock_modem.information = AsyncMock(side_effect=TypeError("unexpected bug"))
+        mock_modem.information = AsyncMock(side_effect=exc)
 
         client = ModemClient(mock_config, mock_session)
-        with pytest.raises(TypeError, match="unexpected bug"):
+        with pytest.raises(type(exc), match=str(exc)):
             await client.get_status()
 
         mock_modem.login.assert_not_awaited()

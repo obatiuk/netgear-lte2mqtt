@@ -2,6 +2,14 @@
 
 ## dev
 
+- Restrict the container build format flag to `Podman` so `Docker` builds succeed, run non-mutating verification checks
+  during container builds and `CI` publishing, and synchronize architecture documentation
+- Handle malformed modem `HTTP` response decoding errors as operational polling failures and isolate host readiness
+  files and root logger state in tests
+- Validate modem-supplied model and serial number topic values, make dynamic topic startup retries interruptible on
+  shutdown signals, and discard stale prefetched startup telemetry after delayed broker connections
+- Verify broker `CONNACK` during `MQTT` startup with clean-start sessions, discard queued unacknowledged `QoS 1`
+  publishes before reconnect, and check publish confirmation on graceful shutdown
 - Enable `TLS` certificate verification by default when `MQTT` `TLS` is turned on
 - Detect expired modem sessions across failover and non-failover models and narrow modem polling error handling to
   operational network and `API` failures

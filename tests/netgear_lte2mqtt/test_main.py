@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -7,6 +8,16 @@ from netgear_lte2mqtt.main import main
 
 
 class TestMain:
+    @pytest.fixture(autouse=True)
+    def restore_root_logger_level(self) -> Iterator[None]:
+        """Restores the global root logger level after each test."""
+        root_logger = logging.getLogger()
+        original_level = root_logger.level
+        try:
+            yield
+        finally:
+            root_logger.setLevel(original_level)
+
     @pytest.mark.asyncio
     @patch("netgear_lte2mqtt.main.get_config")
     @patch("netgear_lte2mqtt.main.MonitorApp")
