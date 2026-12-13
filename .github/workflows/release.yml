@@ -44,7 +44,7 @@ jobs:
         with:
           python-version: "3.14"
           cache: "pip"
-          cache-dependency-path: "Pipfile"
+          cache-dependency-path: "Pipfile.lock"
 
       # Run non-mutating verification suite before authenticating or publishing images
       - name: Run non-mutating verification checks

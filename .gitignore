@@ -1,7 +1,6 @@
 # Python & packaging
 __pycache__/
 .venv/
-Pipfile.lock
 requirements.txt
 
 # Test & linter caches

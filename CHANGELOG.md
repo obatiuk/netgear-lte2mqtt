@@ -2,6 +2,8 @@
 
 ## dev
 
+- Track the `Pipenv` lockfile in version control, enforce locked dependency installs during setup and container builds,
+  upgrade development packages during dependency updates, and key the `CI` package cache on the lockfile
 - Restrict the container build format flag to `Podman` so `Docker` builds succeed, run non-mutating verification checks
   during container builds and `CI` publishing, and synchronize architecture documentation
 - Handle malformed modem `HTTP` response decoding errors as operational polling failures and isolate host readiness

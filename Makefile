@@ -38,6 +38,7 @@ ENV_FILE ?= $(PROJECT_ROOT)/.env
 REQ_FILE := $(PROJECT_ROOT)/requirements.txt
 FLAG_FILE := $(VENV_DIR)/.installed
 PIP_FILE := $(PROJECT_ROOT)/Pipfile
+PIP_LOCK := $(PROJECT_ROOT)/Pipfile.lock
 DOCKER_FILE := $(DEPLOY_DIR)/Dockerfile
 
 SOURCES := $(wildcard $(PKG_DIR)/*.py)
@@ -65,9 +66,9 @@ CHECK =
 $(VENV_DIR)/bin/activate: $(PYTHON_SYS)
 	@$< -m venv $(VENV_DIR)
 
-$(FLAG_FILE): $(PIP_FILE) | $(VENV_DIR)/bin/activate
+$(FLAG_FILE): $(PIP_FILE) $(PIP_LOCK) | $(VENV_DIR)/bin/activate
 	@$(PIP) install --upgrade pip pipenv
-	@$(PIPENV) install --dev
+	@$(PIPENV) install --dev --deploy
 	@touch $@
 
 ########################################################################################################################
@@ -79,7 +80,7 @@ $(FLAG_FILE): $(PIP_FILE) | $(VENV_DIR)/bin/activate
 
 # Export locked runtime requirements for container builds
 .INTERMEDIATE: $(REQ_FILE)
-$(REQ_FILE): $(PIP_FILE) | $(FLAG_FILE)
+$(REQ_FILE): $(PIP_LOCK) $(PIP_FILE) | $(FLAG_FILE)
 	@$(PIPENV) requirements > $@
 
 .PHONY: build
@@ -107,9 +108,10 @@ publish: docker-build ## Build, tag, and push container image to REGISTRY
 ##@ Maintenance
 
 .PHONY: update
-update: | $(FLAG_FILE) ## Upgrade pip, pipenv, and locked dependencies
+update: | $(VENV_DIR)/bin/activate ## Upgrade pip, pipenv, and locked dependencies
 	@$(PIP) install --upgrade pip pipenv
-	@$(PIPENV) update
+	@$(PIPENV) update --dev
+	@touch $(FLAG_FILE)
 
 ########################################################################################################################
 #
