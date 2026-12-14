@@ -2,6 +2,8 @@
 
 ## dev
 
+- Add a built-in Home Assistant wired modem auto-restart automation alongside the Node-RED example and bring project
+  documentation into conformance with prose, diagram, and formatting standards
 - Track the `Pipenv` lockfile in version control, enforce locked dependency installs during setup and container builds,
   upgrade development packages during dependency updates, and key the `CI` package cache on the lockfile
 - Restrict the container build format flag to `Podman` so `Docker` builds succeed, run non-mutating verification checks
