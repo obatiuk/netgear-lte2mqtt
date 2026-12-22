@@ -29,12 +29,12 @@ or deployment layout.
 ## Runtime Data Flow & Lifecycle
 
 ```text
-main.py ──→ get_config() ──→ MonitorApp.run()
+main.py ──► get_config() ──► MonitorApp.run()
   ├── touch /tmp/healthcheck
-  ├── dynamic MQTT_TOPIC: ModemClient.login/get_status ──→ validate & MqttClient.set_topic ──→ connect (CONNACK)
-  ├── static MQTT_TOPIC:  MqttClient.connect (CONNACK) ──→ ModemClient.login (non-fatal on failure)
-  ├── poll loop: ModemClient.get_status() ──→ MqttClient.publish_status() (QoS 1, retain)
-  └── finally: unlink /tmp/healthcheck ──→ publish "{}" (wait + confirm) ──→ disconnect ──→ loop_stop
+  ├── dynamic MQTT_TOPIC: ModemClient.login/get_status ──► validate & MqttClient.set_topic ──► connect (CONNACK)
+  ├── static MQTT_TOPIC:  MqttClient.connect (CONNACK) ──► ModemClient.login (non-fatal on failure)
+  ├── poll loop: ModemClient.get_status() ──► MqttClient.publish_status() (QoS 1, retain)
+  └── finally: unlink /tmp/healthcheck ──► publish "{}" (wait + confirm) ──► disconnect ──► loop_stop
 ```
 
 - **Startup & Topic Placeholders**: When `MQTT_TOPIC` contains `{model}` or `{serial_number}`,

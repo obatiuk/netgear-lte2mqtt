@@ -57,11 +57,11 @@ The service sits between your modem and your `MQTT` broker so every downstream s
 from one shared topic:
 
 ```text
-Netgear LTE Modem ──HTTP──→ netgear-lte2mqtt ──MQTT──→ Broker: netgear-lte2mqtt/state
-                                                         ├──→ Backup scripts via mosquitto_sub + jq
-                                                         ├──→ Home Assistant: sensors, dashboard, auto-restart
-                                                         ├──→ Node-RED: optional auto-restart flow
-                                                         └──→ Telegraf → Prometheus → Grafana
+Netgear LTE Modem ──HTTP──► netgear-lte2mqtt ──MQTT──► Broker: netgear-lte2mqtt/state
+                                                         ├──► Backup scripts via mosquitto_sub + jq
+                                                         ├──► Home Assistant: sensors, dashboard, auto-restart
+                                                         ├──► Node-RED: optional auto-restart flow
+                                                         └──► Telegraf → Prometheus → Grafana
 ```
 
 Every 60 seconds, the service publishes a retained `JSON` message to `netgear-lte2mqtt/state`:
