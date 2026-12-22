@@ -1,7 +1,11 @@
 # Changelog
 
+Finished work, newest first. Open work lives in [docs/TODO.md](docs/TODO.md).
+
 ## dev
 
+- Add cross-editor formatting defaults, remove local tagged images before pruning in the cleanup target without the
+  unsupported cache flag, switch badge links to absolute GitHub URLs, and add the standard changelog summary line
 - Add a built-in Home Assistant wired modem auto-restart automation alongside the Node-RED example and bring project
   documentation into conformance with prose, diagram, and formatting standards
 - Track the `Pipenv` lockfile in version control, enforce locked dependency installs during setup and container builds,

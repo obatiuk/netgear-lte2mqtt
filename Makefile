@@ -122,9 +122,9 @@ update: | $(VENV_DIR)/bin/activate ## Upgrade pip, pipenv, and locked dependenci
 
 .PHONY: clean
 clean: docker-stop ## Stop local containers and remove images, caches, and virtualenv
-	-@$(DOCKER) image prune -a -f --build-cache --filter "label=$(OCI_SOURCE_LABEL)" 2>/dev/null \
-		|| { $(DOCKER) image prune -a -f --filter "label=$(OCI_SOURCE_LABEL)"; \
-		$(DOCKER) builder prune -f >/dev/null 2>&1; }
+	-@$(DOCKER) rmi $(REGISTRY)/$(BUILD_TAG) $(REGISTRY)/$(PROJECT_NAME):$(PUBLISH_TAG) \
+		$(BUILD_TAG) $(PROJECT_NAME):$(PUBLISH_TAG) 2>/dev/null || true
+	-@$(DOCKER) image prune -a -f --filter "label=$(OCI_SOURCE_LABEL)" 2>/dev/null || true
 	-@if [ -x "$(PYTHON)" ]; then \
 		$(PYTHON) -m ruff clean; \
 		$(PIPENV) --clear; \
